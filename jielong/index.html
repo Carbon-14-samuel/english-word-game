@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>接龙写话 · 记录</title>
+<style>
+  :root{
+    --bg:#f4f6f8;--card:#fff;--ink:#2c3e50;--ink-soft:#7b8794;
+    --line:#e4e9ee;--green:#3a8f7d;--green-d:#2f7768;--orange:#f0a04b;
+    --shadow:0 2px 14px rgba(44,62,80,.08);
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{
+    margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.6;padding:18px 14px 60px;
+  }
+  .wrap{max-width:720px;margin:0 auto}
+  header{text-align:center;margin:6px 0 20px}
+  header h1{font-size:26px;margin:0 0 4px;letter-spacing:1px}
+  header p{margin:0;color:var(--ink-soft);font-size:14px}
+  .card{background:var(--card);border-radius:16px;box-shadow:var(--shadow);padding:18px;margin-bottom:16px}
+  .card h2{font-size:17px;margin:0 0 4px}
+  .card .desc{font-size:12px;color:var(--ink-soft);margin:0 0 14px}
+
+  #editor{
+    width:100%;min-height:130px;resize:vertical;font-size:22px;line-height:1.8;
+    padding:14px 15px;border:2px solid var(--green);border-radius:12px;
+    outline:none;color:var(--ink);font-family:inherit;
+  }
+  #editor:focus{border-color:var(--green-d)}
+  .btn{
+    border:none;border-radius:12px;cursor:pointer;font-family:inherit;
+    font-weight:700;font-size:15px;transition:transform .08s,filter .15s;
+  }
+  .btn:active{transform:scale(.96)}
+  .btn-main{background:var(--green);color:#fff;padding:14px 18px;font-size:17px;flex:1}
+  .btn-main:hover{filter:brightness(1.05)}
+  .btn-sub{background:#eef7f4;color:var(--green-d);padding:14px 18px;font-size:17px}
+  .btn-pick{background:#fff4e8;color:#c9721f;border:2px solid #f7d9b5;padding:12px 16px;white-space:nowrap}
+  .btn-mic{background:#eef7f4;color:var(--green-d);border:2px solid #cfe6e0;padding:12px 16px;white-space:nowrap}
+  .btn-mic.on{background:var(--orange);color:#fff;border-color:var(--orange)}
+  .btn-mic:disabled{opacity:.5;cursor:not-allowed}
+  .btn-del{background:transparent;color:#c0392b;font-size:18px;padding:4px 8px}
+  .row{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap}
+  .hint{font-size:12px;color:var(--ink-soft);margin-top:10px;text-align:center}
+  .hint b{color:var(--green-d)}
+  .voice-status{font-size:13px;color:var(--green-d);margin-top:10px;text-align:center;min-height:1em}
+  .voice-status.err{color:#c0392b}
+
+  .step{display:flex;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+  .step:first-child{border-top:none}
+  .step-n{
+    flex:0 0 30px;height:30px;border-radius:50%;background:#eef7f4;color:var(--green-d);
+    font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;
+  }
+  .step-body{flex:1;min-width:0;cursor:pointer}
+  .step-text{font-size:18px;word-break:break-word}
+  .step-meta{font-size:11px;color:var(--ink-soft);margin-top:4px}
+  .step.cur .step-n{background:var(--orange);color:#fff}
+  .step-actions{flex:0 0 auto}
+  .empty{text-align:center;color:var(--ink-soft);padding:22px 0;font-size:14px}
+  .tag{display:inline-block;font-size:11px;background:#fff4e8;color:#c9721f;border-radius:6px;padding:1px 6px;vertical-align:middle}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>接龙写话 · 记录</h1>
+    <p>小鸟 → 一只可爱的小鸟 → 一只可爱的小鸟停在树枝上……每一版都留着</p>
+  </header>
+
+  <section class="card">
+    <h2>当前这段话</h2>
+    <p class="desc"><b>光标放在哪儿，就往哪儿添</b>——前面加、中间插、后面接都行。改完点"记下这一版"，不用重打、不用删。</p>
+    <textarea id="editor" placeholder="起个头，比如：小鸟" maxlength="3000"></textarea>
+    <div class="row">
+      <button id="saveBtn" class="btn btn-main">记下这一版</button>
+      <button id="micBtn" class="btn btn-mic">🎤 说话</button>
+      <button id="pickBtn" class="btn btn-pick">抽个词</button>
+    </div>
+    <div id="voiceStatus" class="voice-status"></div>
+    <div class="hint">Ctrl+Enter 也能记下。改完不点记下也行，内容会自动留着，不会丢。</div>
+  </section>
+
+  <section class="card">
+    <h2>这一轮说过的每一版 <span id="stepCount" class="tag">0</span></h2>
+    <p class="desc">按先后顺序排着。点哪一版就回到哪一版接着改（标成浅橙，后面的版本会删掉）。</p>
+    <div id="steps"></div>
+    <div id="stepsEmpty" class="empty">还没记下版本。</div>
+    <div class="row">
+      <button id="undoBtn" class="btn btn-sub">退回上一版</button>
+      <button id="finishBtn" class="btn btn-sub">收进成稿</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>成稿 <span id="doneCount" class="tag">0</span></h2>
+    <p class="desc">一段接龙结束就收进来，新的一段从头开始。</p>
+    <div id="dones"></div>
+    <div id="donesEmpty" class="empty">还没有成稿。</div>
+  </section>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var KEY="jielong_xiehua_v1";
+  var editor=document.getElementById("editor");
+  var stepsEl=document.getElementById("steps");
+  var stepsEmptyEl=document.getElementById("stepsEmpty");
+  var stepCountEl=document.getElementById("stepCount");
+  var donesEl=document.getElementById("dones");
+  var donesEmptyEl=document.getElementById("donesEmpty");
+  var doneCountEl=document.getElementById("doneCount");
+
+  var WORDS=("小鸟 小猫 小狗 小兔 小鸡 小鸭 小鱼 小乌龟 大象 长颈鹿 熊猫 老虎 狮子 猴子 松鼠 狐狸 青蛙 蝴蝶 蜜蜂 蚂蚁 蜗牛 螃蟹 海豚 鲸鱼 "+
+    "苹果 香蕉 橘子 葡萄 西瓜 草莓 桃子 梨 芒果 菠萝 白菜 萝卜 土豆 番茄 黄瓜 玉米 蘑菇 米饭 面包 蛋糕 牛奶 鸡蛋 饺子 "+
+    "太阳 月亮 星星 云 雨 雪 风 彩虹 天空 大海 小河 湖泊 山 石头 沙滩 森林 草地 花朵 树叶 种子 果园 "+
+    "房子 门 窗户 桌子 椅子 床 灯 杯子 碗 筷子 雨伞 书包 铅笔 橡皮 书本 尺子 电视 冰箱 洗衣机 自行车 汽车 火车 飞机 轮船 "+
+    "春天 夏天 秋天 冬天 早晨 中午 晚上 生日 节日 礼物 玩具 皮球 积木 画笔 歌曲 故事 游戏").trim().split(/\s+/);
+
+  function load(){
+    try{
+      var raw=localStorage.getItem(KEY);
+      if(!raw) return {steps:[],dones:[],draft:"",restore:-1};
+      var d=JSON.parse(raw);
+      return {
+        steps:Array.isArray(d.steps)?d.steps:[],
+        dones:Array.isArray(d.dones)?d.dones:[],
+        draft:typeof d.draft==="string"?d.draft:"",
+        restore:(typeof d.restore==="number"&&d.restore>=0)?d.restore:-1
+      };
+    }catch(e){return {steps:[],dones:[],draft:"",restore:-1};}
+  }
+  var S=load();
+
+  function lastText(){return S.steps.length?S.steps[S.steps.length-1].text:"";}
+  function save(){
+    S.draft=editor.value;
+    try{localStorage.setItem(KEY,JSON.stringify(S));}
+    catch(e){alert("存不进去，浏览器存储可能满了或被禁用。");}
+  }
+  function pad(n){return n<10?"0"+n:""+n;}
+  function fmt(ts){var d=new Date(ts);return pad(d.getMonth()+1)+"-"+pad(d.getDate())+" "+pad(d.getHours())+":"+pad(d.getMinutes());}
+
+  function render(){
+    stepCountEl.textContent=S.steps.length;
+    stepsEmptyEl.style.display=S.steps.length?"none":"block";
+    stepsEl.innerHTML="";
+    S.steps.forEach(function(st,i){
+      var row=document.createElement("div");
+      row.className="step"+(i===S.restore?" cur":"");
+      var n=document.createElement("div");n.className="step-n";n.textContent=i+1;
+      var body=document.createElement("div");body.className="step-body";
+      var tx=document.createElement("div");tx.className="step-text";tx.textContent=st.text;
+      var meta=document.createElement("div");meta.className="step-meta";meta.textContent="第 "+(i+1)+" 版 · "+fmt(st.ts);
+      body.appendChild(tx);body.appendChild(meta);
+      body.addEventListener("click",function(){goTo(i);});
+      var act=document.createElement("div");act.className="step-actions";
+      var del=document.createElement("button");del.className="btn btn-del";del.textContent="×";del.title="删掉这一版";
+      del.addEventListener("click",function(){S.steps.splice(i,1);if(S.restore>=S.steps.length)S.restore=-1;save();render();});
+      act.appendChild(del);
+      row.appendChild(n);row.appendChild(body);row.appendChild(act);
+      stepsEl.appendChild(row);
+    });
+
+    doneCountEl.textContent=S.dones.length;
+    donesEmptyEl.style.display=S.dones.length?"none":"block";
+    donesEl.innerHTML="";
+    S.dones.forEach(function(d,i){
+      var row=document.createElement("div");row.className="step";
+      var n=document.createElement("div");n.className="step-n";n.textContent=i+1;
+      var body=document.createElement("div");body.className="step-body";
+      var tx=document.createElement("div");tx.className="step-text";tx.textContent=d.text;
+      var meta=document.createElement("div");meta.className="step-meta";meta.textContent=d.steps+" 版 · "+fmt(d.ts);
+      body.appendChild(tx);body.appendChild(meta);
+      var act=document.createElement("div");act.className="step-actions";
+      var del=document.createElement("button");del.className="btn btn-del";del.textContent="×";del.title="删掉这篇成稿";
+      del.addEventListener("click",function(){S.dones.splice(i,1);save();render();});
+      act.appendChild(del);
+      row.appendChild(n);row.appendChild(body);row.appendChild(act);
+      donesEl.appendChild(row);
+    });
+  }
+
+  function addStep(){
+    var txt=editor.value.trim();
+    if(!txt){editor.focus();return;}
+    if(txt===lastText()){editor.focus();return;}
+    S.steps.push({text:txt,ts:Date.now()});
+    S.restore=S.steps.length-1;
+    save();render();editor.focus();
+  }
+  document.getElementById("saveBtn").addEventListener("click",addStep);
+  editor.addEventListener("keydown",function(e){
+    if(e.key==="Enter"&&(e.ctrlKey||e.metaKey)){e.preventDefault();addStep();}
+  });
+  editor.addEventListener("input",save);
+
+  document.getElementById("pickBtn").addEventListener("click",function(){
+    var pool=WORDS.filter(function(x){return editor.value.trim().indexOf(x)<0;});
+    var pick=pool[Math.floor(Math.random()*pool.length)];
+    var pos=editor.selectionStart, end=editor.selectionEnd;
+    editor.value=editor.value.slice(0,pos)+pick+editor.value.slice(end);
+    var caret=pos+pick.length;
+    editor.focus();editor.setSelectionRange(caret,caret);save();
+  });
+
+  function goTo(i){
+    if(i<S.steps.length-1){
+      var drop=S.steps.length-1-i;
+      if(!confirm("回到第 "+(i+1)+" 版，后面 "+drop+" 版会被删掉，确定？")) return;
+    }
+    S.steps=S.steps.slice(0,i+1);
+    S.restore=i;
+    editor.value=S.steps[i].text;
+    S.draft=editor.value;
+    save();render();editor.focus();
+  }
+
+  document.getElementById("undoBtn").addEventListener("click",function(){
+    if(!S.steps.length)return;
+    S.steps.pop();
+    if(S.restore>=S.steps.length)S.restore=-1;
+    editor.value=lastText();S.draft=editor.value;
+    save();render();editor.focus();
+  });
+
+  document.getElementById("finishBtn").addEventListener("click",function(){
+    var txt=editor.value.trim();
+    if(!txt)return;
+    if(!confirm("把这段话收进成稿，然后开始新的一段？"))return;
+    S.dones.push({text:txt,steps:S.steps.length,ts:Date.now()});
+    S.steps=[];editor.value="";S.draft="";S.restore=-1;
+    save();render();editor.focus();
+  });
+
+  // 语音输入：识别结果插到光标位置
+  var micBtn=document.getElementById("micBtn");
+  var voiceStatus=document.getElementById("voiceStatus");
+  var SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  var recog=null, listening=false, voiceBase="", voicePos=0;
+
+  function setVoiceStatus(msg,isErr){
+    voiceStatus.textContent=msg||"";
+    voiceStatus.className="voice-status"+(isErr?" err":"");
+  }
+
+  if(!SR){
+    micBtn.disabled=true;
+    micBtn.textContent="🎤 不支持";
+    setVoiceStatus("这个浏览器不支持语音输入。换 Chrome 或 Edge 打开就能用。",true);
+  }else{
+    recog=new SR();
+    recog.lang="zh-CN";
+    recog.continuous=false;   // 说一句停一句，正适合一次添一点
+    recog.interimResults=true;
+    recog.maxAlternatives=1;
+
+    recog.onstart=function(){
+      listening=true;
+      micBtn.classList.add("on");
+      micBtn.textContent="● 在听…";
+      voiceBase=editor.value;
+      voicePos=editor.selectionStart;
+      setVoiceStatus("在听，说完停一下就行。");
+    };
+    recog.onresult=function(e){
+      var finalText="", interim="";
+      for(var i=e.resultIndex;i<e.results.length;i++){
+        var r=e.results[i];
+        if(r.isFinal) finalText+=r[0].transcript;
+        else interim+=r[0].transcript;
+      }
+      // 用识别开始时的底稿重建，避免多次结果叠加重复
+      editor.value=voiceBase.slice(0,voicePos)+finalText+interim+voiceBase.slice(voicePos);
+      var caret=voicePos+finalText.length+interim.length;
+      try{editor.setSelectionRange(caret,caret);}catch(err){}
+      S.draft=editor.value;
+      save();
+    };
+    recog.onerror=function(e){
+      var m="";
+      if(e.error==="not-allowed"||e.error==="service-not-allowed") m="麦克风没给权限。允许浏览器用麦克风再点。";
+      else if(e.error==="network") m="语音服务连不上（走国外服务）。这个工具就用不了语音，打字也一样顺——或者按住空格用系统输入法语音。";
+      else if(e.error==="no-speech") m="没听见说话，再点一次试试。";
+      else if(e.error==="aborted") m="";
+      else m="语音出了点问题："+e.error;
+      if(m) setVoiceStatus(m,true);
+    };
+    recog.onend=function(){
+      listening=false;
+      micBtn.classList.remove("on");
+      micBtn.textContent="🎤 说话";
+      if(!voiceStatus.classList.contains("err")) setVoiceStatus("");
+    };
+
+    micBtn.addEventListener("click",function(){
+      if(listening){ recog.stop(); return; }
+      setVoiceStatus("");
+      try{ recog.start(); }
+      catch(err){ setVoiceStatus("启动不了，再点一次。",true); }
+    });
+  }
+
+  // 恢复上次没记下的内容
+  editor.value = S.draft!=="" ? S.draft : lastText();
+  render();
+  editor.focus();
+  // 光标放末尾
+  try{editor.setSelectionRange(editor.value.length,editor.value.length);}catch(e){}
+})();
+</script>
+</body>
+</html>
